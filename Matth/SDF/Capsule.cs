@@ -36,7 +36,8 @@ namespace Matth.SDF
         public static int Raycast(Vector3 rayOrigin, Vector3 rayDirection, Vector3 capsuleOriginA, Vector3 capsuleOriginB, float capsuleRadius, out RayHitResult[] hits)
         {
             // https://www.shadertoy.com/view/Xt3SzX
-            // throw new NotImplementedException();
+            // Capsule ray intersection algorithm
+            // A capsule is a cylinder with hemispherical caps at each end
 
             var ro = rayOrigin;
             var rd = Vector3.Normalize(rayDirection);
@@ -46,7 +47,6 @@ namespace Matth.SDF
 
             var ba = pb - pa;
             var oa = ro - pa;
-            var ob = ro - pb;
 
             var baba = Vector3.Dot(ba, ba);
             var bard = Vector3.Dot(ba, rd);
@@ -54,138 +54,90 @@ namespace Matth.SDF
             var rdoa = Vector3.Dot(rd, oa);
             var oaoa = Vector3.Dot(oa, oa);
 
+            // Solve for intersection with infinite cylinder
             var a = baba - bard * bard;
             var b = baba * rdoa - baoa * bard;
             var c = baba * oaoa - baoa * baoa - r * r * baba;
             var del = b * b - a * c;
-            var delRoot = (float) Math.Sqrt(del);
 
-
-            // if( del>=0.0 )
-            // {
-            //     float t = (-b-sqrt(del))/a;
-            //     float y = baoa + t*bard; // body
-            //     if( y>0.0 && y<baba ) return t; // caps
-            //
-            //     vec3 oc = (y<=0.0) ? oa : ro - pb;
-            //     b = dot(rd,oc);
-            //     c = dot(oc,oc) - r*r;
-            //     del = b*b - c;
-            //     if( del>0.0 ) return -b - sqrt(del);
-            //
-            // }
-
-            // discriminant < 0 means line never hits
+            // discriminant < 0 means line never hits cylinder
             if (del < 0f)
             {
                 hits = Array.Empty<RayHitResult>();
                 return 0;
             }
 
-            // Discriminant > 0 means there are 2 line intersects, ray could have 0-2 hits
-            if (del > 0f)
+            // Calculate the nearest intersection with the infinite cylinder
+            var delRoot = (float)Math.Sqrt(del);
+            var t = (-b - delRoot) / a;
+
+            // Check if this intersection point is on the cylindrical body (between the two caps)
+            var y = baoa + t * bard;
+
+            // If y is between 0 and baba, the hit is on the cylindrical body
+            if (y > 0f && y < baba && t > 0f)
             {
-                var t0 = (-b + delRoot) / a;
-                var t1 = (-b - delRoot) / a;
-                var y0 = baoa + bard * t0;
-                var y1 = baoa + bard * t1;
+                var hitPoint = ro + rd * t;
 
-                if (y0 > 0f && y0 < baba) // hit 1 is on body
-                {
-                }
-                else // else caps
-                {
-                    var oc = y0 <= 0f ? oa : ob; // are we hitting a cap or b cap
-                    var bCap = Vector3.Dot(rd, oc);
-                    var cCap = Vector3.Dot(oc, oc) - r * r;
-                    var delCap = bCap * bCap - cCap;
+                // Calculate normal for cylindrical body
+                // Project hit point onto capsule axis to find closest point on axis
+                var axisPoint = pa + ba * (y / baba);
+                var normal = Vector3.Normalize(hitPoint - axisPoint);
 
-                    if (delCap > 0f)
-                    {
-                        var t1Cap = -bCap + (float) Math.Sqrt(delCap);
-                    }
-                }
-
-                // origin is before sphere, 2 ray intersects (enter and exit)
-                if (t0 > 0 && t1 > 0)
-                {
-                    var hit1 = new RayHitResult
-                    {
-                        Ray = new Ray(ro, rd),
-                        DistanceAlongRay = t0,
-                        HitType = t0 < t1 ? SurfaceHitType.Enter : SurfaceHitType.Exit,
-                        HitPoint = ro + rd * t0
-                    };
-                    // hit1.HitNormal = Vector3.Normalize(hit1.HitPoint - so);
-
-
-                    var hit2 = new RayHitResult
-                    {
-                        Ray = new Ray(ro, rd),
-                        DistanceAlongRay = t1,
-                        HitType = t1 < t0 ? SurfaceHitType.Enter : SurfaceHitType.Exit,
-                        HitPoint = ro + rd * t1
-                    };
-                    // hit2.HitNormal = Vector3.Normalize(hit2.HitPoint - so);
-
-                    hits = new[] {hit1, hit2};
-
-                    return hits.Length;
-                }
-
-                // origin is inside sphere, 1 ray intersect (exit only)
-                if ((t0 < 0 && t1 > 0) || (t0 > 0 && t1 < 0))
-                {
-                    var hit = new RayHitResult
-                    {
-                        Ray = new Ray(ro, rd),
-                        DistanceAlongRay = t0 > t1 ? t0 : t1,
-                        HitType = SurfaceHitType.Exit
-                    };
-                    hit.HitPoint = ro + rd * hit.DistanceAlongRay;
-                    // hit.HitNormal = Vector3.Normalize(hit.HitPoint - so);
-
-                    hits = new[] {hit};
-
-                    return 1;
-                }
-
-                // origin is past sphere, 0 ray intersects
-                if (t0 < 0 && t1 < 0)
-                {
-                    hits = Array.Empty<RayHitResult>();
-
-                    return 0;
-                }
-            }
-
-            // Discriminant == 0 is a single tangent hit, glancing the sphere, ray could have 0-1 hits
-            if (del == 0f)
-            {
-                var t = -b / (2f * a);
-
-                // ray origin outside sphere, facing away, 0 intersects
-                if (t < 0)
-                {
-                    hits = Array.Empty<RayHitResult>();
-                    return 0;
-                }
-
-                // ray origin either on sphere, or outside facing toward, 1 intersect (tangent)
                 var hit = new RayHitResult
                 {
                     Ray = new Ray(ro, rd),
                     DistanceAlongRay = t,
-                    HitType = SurfaceHitType.Tangent,
-                    HitPoint = ro + rd * t
+                    HitType = SurfaceHitType.Enter,
+                    HitPoint = hitPoint,
+                    SurfaceNormal = normal
                 };
-                // hit.HitNormal = Vector3.Normalize(hit.HitPoint - so);
 
-                hits = new[] {hit};
+                hits = new[] { hit };
                 return 1;
             }
 
-            throw new Exception("Raycast on Sphere has a discriminant that is not >, < or = to 0. Check for holes in the fabric of reality.");
+            // If not on body, check the hemispherical caps
+            // Determine which cap to test (A if y<=0, B if y>=baba)
+            Vector3 capCenter = y <= 0f ? pa : pb;
+            var oc = ro - capCenter;
+
+            // Solve ray-sphere intersection for the appropriate cap
+            var bCap = Vector3.Dot(rd, oc);
+            var cCap = Vector3.Dot(oc, oc) - r * r;
+            var delCap = bCap * bCap - cCap;
+
+            if (delCap < 0f)
+            {
+                hits = Array.Empty<RayHitResult>();
+                return 0;
+            }
+
+            var delCapRoot = (float)Math.Sqrt(delCap);
+            var tCap = -bCap - delCapRoot;
+
+            if (tCap < 0f)
+            {
+                hits = Array.Empty<RayHitResult>();
+                return 0;
+            }
+
+            var capHitPoint = ro + rd * tCap;
+
+            // Calculate normal for hemispherical cap (from cap center to hit point)
+            var capNormal = Vector3.Normalize(capHitPoint - capCenter);
+
+            var capHit = new RayHitResult
+            {
+                Ray = new Ray(ro, rd),
+                DistanceAlongRay = tCap,
+                HitType = SurfaceHitType.Enter,
+                HitPoint = capHitPoint,
+                SurfaceNormal = capNormal
+            };
+
+            hits = new[] { capHit };
+            return 1;
         }
     }
 }

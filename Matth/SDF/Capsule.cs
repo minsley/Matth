@@ -18,7 +18,14 @@ namespace Matth.SDF
 
         public override float Distance(Vector3 point)
         {
-            return Distance(point, OriginA, OriginB, Radius);
+            // Transform point to local space
+            var localPoint = TransformPointToLocal(point);
+
+            // Calculate distance in local space (capsule defined by OriginA and OriginB in local space)
+            var localDistance = Distance(localPoint, OriginA, OriginB, Radius);
+
+            // Scale the distance back to world space
+            return localDistance * Scale;
         }
 
         public static float Distance(Vector3 point, Vector3 capsuleOriginA, Vector3 capsuleOriginB, float capsuleRadius)

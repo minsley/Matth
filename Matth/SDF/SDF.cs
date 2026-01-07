@@ -18,6 +18,58 @@ namespace Matth.SDF
 
         public abstract float Distance(Vector3 point);
 
+        /// <summary>
+        /// Transforms a point from world space to local space by applying inverse transformations.
+        /// </summary>
+        protected Vector3 TransformPointToLocal(Vector3 worldPoint)
+        {
+            // Apply inverse translation
+            var translated = worldPoint - Position;
+
+            // Apply inverse rotation (quaternion conjugate)
+            var rotated = Vector3.Transform(translated, Quaternion.Conjugate(Rotation));
+
+            // Apply inverse scale
+            var scaled = rotated / Scale;
+
+            return scaled;
+        }
+
+        /// <summary>
+        /// Transforms a ray from world space to local space.
+        /// </summary>
+        protected Ray TransformRayToLocal(Ray worldRay)
+        {
+            return TransformRayToLocal(worldRay.Origin, worldRay.Direction);
+        }
+
+        /// <summary>
+        /// Transforms a ray from world space to local space.
+        /// </summary>
+        protected Ray TransformRayToLocal(Vector3 worldOrigin, Vector3 worldDirection)
+        {
+            // Transform origin
+            var localOrigin = TransformPointToLocal(worldOrigin);
+
+            // Transform direction (no translation, no scale for direction)
+            var localDirection = Vector3.Transform(worldDirection, Quaternion.Conjugate(Rotation));
+
+            return new Ray(localOrigin, localDirection);
+        }
+
+        /// <summary>
+        /// Transforms a normal from local space to world space.
+        /// For normals, we need to apply the rotation but handle scale differently.
+        /// </summary>
+        protected Vector3 TransformNormalToWorld(Vector3 localNormal)
+        {
+            // Apply rotation to transform normal back to world space
+            var worldNormal = Vector3.Transform(localNormal, Rotation);
+
+            // Normalize to ensure it remains a unit vector
+            return Vector3.Normalize(worldNormal);
+        }
+
         public static float UnionDistance(float d1, float d2) => Math.Min(d1, d2);
         public static float SubtractionDistance(float d1, float d2) => Math.Max(-d1, d2);
         public static float IntersectionDistance(float d1, float d2) => Math.Max(d1, d2);

@@ -12,7 +12,17 @@ namespace Matth.SDF
             Radius = radius;
         }
 
-        public override float Distance(Vector3 point) => Distance(point, Position, Radius);
+        public override float Distance(Vector3 point)
+        {
+            // Transform point to local space
+            var localPoint = TransformPointToLocal(point);
+
+            // Calculate distance in local space (sphere is at origin with given radius)
+            var localDistance = Distance(localPoint, Vector3.Zero, Radius);
+
+            // Scale the distance back to world space
+            return localDistance * Scale;
+        }
 
         public static float Distance(Vector3 point, Vector3 sphereOrigin, float sphereRadius)
         {
@@ -21,7 +31,64 @@ namespace Matth.SDF
 
         public int Raycast(Ray ray, out RayHitResult[] hits) => Raycast(ray.Origin, ray.Direction, out hits);
 
-        public int Raycast(Vector3 rayOrigin, Vector3 rayDirection, out RayHitResult[] hits) => Raycast(rayOrigin, rayDirection, Position, Radius, out hits);
+        public int Raycast(Vector3 rayOrigin, Vector3 rayDirection, out RayHitResult[] hits)
+        {
+            // Transform ray to local space
+            var localRay = TransformRayToLocal(rayOrigin, rayDirection);
+
+            // Raycast in local space (sphere at origin)
+            var hitCount = Raycast(localRay.Origin, localRay.Direction, Vector3.Zero, Radius, out var localHits);
+
+            if (hitCount == 0)
+            {
+                hits = localHits;
+                return 0;
+            }
+
+            // Transform hit results back to world space
+            hits = new RayHitResult[hitCount];
+            for (int i = 0; i < hitCount; i++)
+            {
+                var localHit = localHits[i];
+
+                // Transform hit point back to world space
+                var worldHitPoint = TransformPointToWorld(localHit.HitPoint);
+
+                // Transform normal back to world space
+                var worldNormal = TransformNormalToWorld(localHit.SurfaceNormal);
+
+                // Calculate distance along the world ray
+                var worldDistance = (worldHitPoint - rayOrigin).Length();
+
+                hits[i] = new RayHitResult
+                {
+                    Ray = new Ray(rayOrigin, rayDirection),
+                    DistanceAlongRay = worldDistance,
+                    HitType = localHit.HitType,
+                    HitPoint = worldHitPoint,
+                    SurfaceNormal = worldNormal
+                };
+            }
+
+            return hitCount;
+        }
+
+        /// <summary>
+        /// Transforms a point from local space to world space.
+        /// </summary>
+        private Vector3 TransformPointToWorld(Vector3 localPoint)
+        {
+            // Apply scale
+            var scaled = localPoint * Scale;
+
+            // Apply rotation
+            var rotated = Vector3.Transform(scaled, Rotation);
+
+            // Apply translation
+            var translated = rotated + Position;
+
+            return translated;
+        }
 
         public static int Raycast(Vector3 rayOrigin, Vector3 rayDirection, Vector3 sphereOrigin, float sphereRadius, out RayHitResult[] hits)
         {

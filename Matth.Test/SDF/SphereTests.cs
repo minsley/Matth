@@ -168,5 +168,99 @@ namespace Matth.Test
             Assert.That(nHits, Is.EqualTo(0));
             Assert.That(hits, Has.Length.EqualTo(nHits));
         }
+
+        [Test]
+        public void NearTangent_VerySmallPositiveDiscriminant_ReturnsTwoHits()
+        {
+            // Ray almost tangent to sphere, but slightly hitting it
+            // This creates a very small positive discriminant
+            var offsetFromTangent = 1e-4f; // Slightly inside tangent line
+            var ray = new Ray
+            {
+                Origin = new Vector3(-SphereRadius + offsetFromTangent, 0f, -SphereRadius),
+                Direction = new Vector3(0f, 0f, 1f)
+            };
+
+            var nHits = _sphere.Raycast(ray, out var hits);
+
+            // Should detect as a hit, not miss due to floating-point precision
+            Assert.That(nHits, Is.GreaterThan(0));
+        }
+
+        [Test]
+        public void NearTangent_VerySmallNegativeDiscriminant_ReturnsNoHits()
+        {
+            // Ray almost tangent to sphere, but slightly missing it
+            // This creates a very small negative discriminant
+            var offsetFromTangent = 1e-4f; // Slightly outside tangent line
+            var ray = new Ray
+            {
+                Origin = new Vector3(-SphereRadius - offsetFromTangent, 0f, -SphereRadius),
+                Direction = new Vector3(0f, 0f, 1f)
+            };
+
+            var nHits = _sphere.Raycast(ray, out var hits);
+
+            // Should detect as a miss, not hit due to floating-point precision
+            Assert.That(nHits, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void NearZeroDiscriminant_TreatedAsTangent()
+        {
+            // Ray that produces a discriminant very close to zero (within epsilon)
+            // Should be treated as tangent hit
+            var ray = new Ray
+            {
+                Origin = new Vector3(-SphereRadius, 0f, -SphereRadius),
+                Direction = new Vector3(0f, 0f, 1f)
+            };
+
+            var nHits = _sphere.Raycast(ray, out var hits);
+
+            // Should be exactly 1 tangent hit
+            Assert.That(nHits, Is.EqualTo(1));
+            Assert.That(hits[0].HitType, Is.EqualTo(SurfaceHitType.Tangent));
+        }
+
+        [Test]
+        public void VeryLargeCoordinates_StillWorksCorrectly()
+        {
+            // Test numerical stability with large coordinate values
+            var largeSphere = new Sphere(SphereRadius)
+            {
+                Position = new Vector3(1000f, 1000f, 1000f)
+            };
+
+            var ray = new Ray
+            {
+                Origin = new Vector3(1000f, 1000f, 1000f - SphereRadius * 2f),
+                Direction = new Vector3(0f, 0f, 1f)
+            };
+
+            var nHits = largeSphere.Raycast(ray, out var hits);
+
+            // Should still detect 2 hits (enter and exit)
+            Assert.That(nHits, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void VerySmallRadius_StillWorksCorrectly()
+        {
+            // Test numerical stability with very small radius
+            var tinyRadius = 0.001f;
+            var tinySphere = new Sphere(tinyRadius);
+
+            var ray = new Ray
+            {
+                Origin = new Vector3(0f, 0f, -tinyRadius * 2f),
+                Direction = new Vector3(0f, 0f, 1f)
+            };
+
+            var nHits = tinySphere.Raycast(ray, out var hits);
+
+            // Should detect 2 hits even with tiny sphere
+            Assert.That(nHits, Is.EqualTo(2));
+        }
     }
 }

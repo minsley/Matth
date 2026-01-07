@@ -12,7 +12,17 @@ namespace Matth.SDF
             Radius = radius;
         }
 
-        public override float Distance(Vector3 point) => Distance(point, Position, Radius);
+        public override float Distance(Vector3 point)
+        {
+            // Transform point to local space
+            var localPoint = TransformPointToLocal(point);
+
+            // Calculate distance in local space (sphere is at origin with given radius)
+            var localDistance = Distance(localPoint, Vector3.Zero, Radius);
+
+            // Scale the distance back to world space
+            return localDistance * Scale;
+        }
 
         public static float Distance(Vector3 point, Vector3 sphereOrigin, float sphereRadius)
         {

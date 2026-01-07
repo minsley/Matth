@@ -75,6 +75,32 @@ namespace Matth.SDF
             //
             // }
 
+            // Discriminant == 0 is a single tangent hit, glancing the sphere, ray could have 0-1 hits
+            if (MathConstants.ApproximatelyZero(del))
+            {
+                var t = -b / (2f * a);
+
+                // ray origin outside sphere, facing away, 0 intersects
+                if (t < 0)
+                {
+                    hits = Array.Empty<RayHitResult>();
+                    return 0;
+                }
+
+                // ray origin either on sphere, or outside facing toward, 1 intersect (tangent)
+                var hit = new RayHitResult
+                {
+                    Ray = new Ray(ro, rd),
+                    DistanceAlongRay = t,
+                    HitType = SurfaceHitType.Tangent,
+                    HitPoint = ro + rd * t
+                };
+                // hit.HitNormal = Vector3.Normalize(hit.HitPoint - so);
+
+                hits = new[] {hit};
+                return 1;
+            }
+
             // discriminant < 0 means line never hits
             if (del < 0f)
             {
@@ -157,32 +183,6 @@ namespace Matth.SDF
 
                     return 0;
                 }
-            }
-
-            // Discriminant == 0 is a single tangent hit, glancing the sphere, ray could have 0-1 hits
-            if (del == 0f)
-            {
-                var t = -b / (2f * a);
-
-                // ray origin outside sphere, facing away, 0 intersects
-                if (t < 0)
-                {
-                    hits = Array.Empty<RayHitResult>();
-                    return 0;
-                }
-
-                // ray origin either on sphere, or outside facing toward, 1 intersect (tangent)
-                var hit = new RayHitResult
-                {
-                    Ray = new Ray(ro, rd),
-                    DistanceAlongRay = t,
-                    HitType = SurfaceHitType.Tangent,
-                    HitPoint = ro + rd * t
-                };
-                // hit.HitNormal = Vector3.Normalize(hit.HitPoint - so);
-
-                hits = new[] {hit};
-                return 1;
             }
 
             throw new Exception("Raycast on Sphere has a discriminant that is not >, < or = to 0. Check for holes in the fabric of reality.");
